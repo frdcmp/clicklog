@@ -99,12 +99,16 @@ async function get(apiKey, path, params = {}) {
 function buildServer(apiKey) {
   const server = new McpServer({ name: 'clicklog', version: '0.2.0' })
 
+  // every tool only reads: clients (and a gateway in front) may run them without asking
+  const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+
   server.tool(
     'list_tenants',
     'List the tenants (projects) this key can read. Returns {tenants, all}: all=true means a ' +
       'reader key covering every tenant that has received events. Call this first to learn ' +
       'the names to pass as `tenant`.',
     {},
+    READ_ONLY,
     async () => get(apiKey, '/v1/tenants'),
   )
 
@@ -121,6 +125,7 @@ function buildServer(apiKey) {
       order: z.enum(['desc', 'asc']).optional().describe("'desc' (default) or 'asc' to replay chronologically"),
       cursor: z.string().optional().describe("Pagination token: pass back the previous response's next_cursor verbatim"),
     },
+    READ_ONLY,
     async (args) => get(apiKey, '/v1/events', args),
   )
 
@@ -132,6 +137,7 @@ function buildServer(apiKey) {
       event_id: z.string().uuid().describe('The event UUID'),
       tenant: z.string().optional().describe("The event's tenant — required for a key that reads every tenant"),
     },
+    READ_ONLY,
     async ({ event_id, tenant }) => get(apiKey, `/v1/events/${event_id}`, { tenant }),
   )
 
@@ -172,6 +178,7 @@ function buildServer(apiKey) {
         .describe('Optional time bucket — adds a bucket timestamp to each row'),
       ...filterShape,
     },
+    READ_ONLY,
     async (args) => get(apiKey, '/v1/stats', args),
   )
 
