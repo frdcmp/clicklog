@@ -29,6 +29,16 @@
         <ttl>event_date + INTERVAL 14 DAY DELETE</ttl>
         <flush_interval_milliseconds>7500</flush_interval_milliseconds>
     </query_log>
+    <!-- part_log, text_log and processors_profile_log had no cap: 4 GB of a 7 GB disk by
+         2026-11-27, growing ~1 GB a month. A changed definition makes ClickHouse rename the
+         old table (part_log_0, …) at start; drop those after the restart. -->
+    <part_log>
+        <ttl>event_date + INTERVAL 14 DAY DELETE</ttl>
+    </part_log>
+    <text_log>
+        <ttl>event_date + INTERVAL 14 DAY DELETE</ttl>
+    </text_log>
+    <processors_profile_log remove="remove"/>
     <trace_log remove="remove"/>
     <metric_log remove="remove"/>
     <asynchronous_metric_log remove="remove"/>
