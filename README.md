@@ -107,6 +107,10 @@ for c in ingest-api frontend mcp; do
   docker build -t "$REG/clicklog-$c:$TAG" "./$c" && docker push "$REG/clicklog-$c:$TAG"
   kubectl -n clicklog set image "deploy/$c" "$c=$REG/clicklog-$c:$TAG"
 done
+kubectl -n clicklog rollout status deploy/ingest-api deploy/frontend deploy/mcp --timeout=5m
+# last, once they are live: the older images go (the registry keeps the newest 3 and whatever
+# runs; this machine's Docker keeps none). frdcmp-k8s/bin/retire-images
+~/docker/frdcmp-k8s/bin/retire-images clicklog-ingest-api clicklog-frontend clicklog-mcp
 ```
 
 Two notes on applying:
