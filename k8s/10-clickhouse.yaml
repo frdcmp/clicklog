@@ -2,6 +2,14 @@
 # demand by ingest-api. No auth and no exposed Service beyond the cluster: the
 # NetworkPolicy in 60-networkpolicy.yaml is the access control, admitting only
 # ingest-api. Apps never connect here; everything enters through the gateway.
+#
+# Its data is a folder on one node's own disk (__CLICKHOUSE_NODE__:__CLICKHOUSE_PATH__,
+# both from .env.k8s), not a Longhorn volume (since 2026-12-20). Telemetry needs neither
+# Longhorn's copies nor its snapshots, and ClickHouse rewrites its parts all the time: on
+# Longhorn every rewrite went to 2-3 nodes over the network, and the volume kept the space of
+# every deleted part (Andovar: 19.5 GB on Longhorn for 3.1 GB of files, three times over).
+# The cost, accepted: the pod lives only on that node (down while it reboots, and the
+# history is lost with its disk), and nothing backs it up.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -74,18 +82,6 @@ data:
     </clickhouse>
 ---
 apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: clickhouse-data
-  namespace: clicklog
-spec:
-  accessModes: ["ReadWriteOnce"]
-  storageClassName: longhorn-latency
-  resources:
-    requests:
-      storage: 20Gi
----
-apiVersion: v1
 kind: Service
 metadata:
   name: clickhouse
@@ -108,7 +104,7 @@ metadata:
   namespace: clicklog
 spec:
   replicas: 1
-  # RWO volume: the old pod must release it before the new one starts.
+  # One data folder: the old pod must stop before the new one starts.
   strategy:
     type: Recreate
   selector:
@@ -119,11 +115,10 @@ spec:
       labels:
         app: clickhouse
     spec:
-      # Leave a dead home node after 60 s rather than the cluster's 3600 s: the other home
-      # node holds a replica of every volume, so the pod restarts there.
-      tolerations:
-        - {key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 60}
-        - {key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 60}
+      # The data folder is on this node only. A kubernetes.io/hostname nodeSelector is also
+      # what Andovar's rebalancer reads as "pinned": it never tries to move this pod.
+      nodeSelector:
+        kubernetes.io/hostname: __CLICKHOUSE_NODE__
       containers:
         - name: clickhouse
           image: clickhouse/clickhouse-server:24
@@ -141,7 +136,7 @@ spec:
             - name: data
               mountPath: /var/lib/clickhouse
             # Server text logs are rotated and bounded by the config above, and
-            # carry nothing worth replicating — keep them off Longhorn.
+            # carry nothing worth keeping.
             - name: logs
               mountPath: /var/log/clickhouse-server
             - name: config
@@ -169,8 +164,9 @@ spec:
             timeoutSeconds: 5
       volumes:
         - name: data
-          persistentVolumeClaim:
-            claimName: clickhouse-data
+          hostPath:
+            path: __CLICKHOUSE_PATH__
+            type: DirectoryOrCreate
         - name: logs
           emptyDir: {}
         - name: config

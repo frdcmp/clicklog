@@ -58,7 +58,7 @@ REFERENCE={k for k in cfg_all if k.endswith('_INGEST_KEY')}
 
 # Substituted into the manifests below, not read by any pod.
 DEPLOY_ONLY={'REGISTRY_HOST','TAILNET','TS_INGEST_HOST','TS_DASHBOARD_HOST','TS_PROXY_CLASS',
-             'PUBLIC_INGEST_HOST'}
+             'PUBLIC_INGEST_HOST','CLICKHOUSE_NODE','CLICKHOUSE_PATH'}
 
 cfg={k:v for k,v in cfg_all.items() if k not in SECRET|REFERENCE|DEPLOY_ONLY}
 sec={k:v for k,v in cfg_all.items() if k in SECRET}
@@ -95,7 +95,8 @@ os.chmod(f'{OUT}/00-config.yaml',0o600)
 # placeholder -> the .env.k8s key that fills it (TAG comes from the environment)
 SRC = {'__REGISTRY__': 'REGISTRY_HOST', '__TAILNET__': 'TAILNET',
        '__TS_INGEST_HOST__': 'TS_INGEST_HOST', '__TS_DASHBOARD_HOST__': 'TS_DASHBOARD_HOST',
-       '__TS_PROXY_CLASS__': 'TS_PROXY_CLASS'}
+       '__TS_PROXY_CLASS__': 'TS_PROXY_CLASS',
+       '__CLICKHOUSE_NODE__': 'CLICKHOUSE_NODE', '__CLICKHOUSE_PATH__': 'CLICKHOUSE_PATH'}
 subs = {p: cfg_all.get(k, '') for p, k in SRC.items()}
 subs['__TAG__'] = os.environ.get('TAG', '')
 for k,v in subs.items():
